@@ -1,0 +1,171 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>University Guide Q&A</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 20px;
+        }
+        #container {
+            width: 700px;
+            border: 1px solid #ccc;
+            padding: 20px;
+            border-radius: 5px;
+        }
+        .section {
+            margin-bottom: 20px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 20px;
+        }
+        .section:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+            margin-bottom: 0;
+        }
+        h2 {
+            margin-top: 0;
+        }
+        input[type="text"], select {
+            width: 70%;
+            padding: 8px;
+            margin-right: 10px;
+        }
+        button {
+            padding: 8px 15px;
+        }
+        #response-container {
+            margin-top: 20px;
+            white-space: pre-wrap;
+            background-color: #f9f9f9;
+            padding: 15px;
+            border-radius: 5px;
+        }
+        .message {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div class="section">
+            <h2>1. Load Data from Google Drive CSV</h2>
+            <input type="text" id="csv-url" placeholder="Enter Google Drive CSV URL">
+            <button onclick="loadData()">Load Data</button>
+            <div id="load-message" class="message" style="display: none;"></div>
+        </div>
+
+        <div id="guide-selection" class="section" style="display: none;">
+            <h2>2. Select University and Year</h2>
+            <select id="university"></select>
+            <select id="year"></select>
+            <button onclick="getGuide()">Get Guide URL</button>
+            <div id="guide-url-container" style="margin-top: 10px;"></div>
+        </div>
+
+        <div id="ask-section" class="section" style="display: none;">
+            <h2>3. Ask a Question Based on the Guide</h2>
+            <input type="text" id="question" placeholder="Enter your question">
+            <button onclick="askAI()">Ask</button>
+            <div id="response-container">
+                <h3>AI Response:</h3>
+                <p id="response"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function loadData() {
+            const csvUrl = document.getElementById('csv-url').value;
+            const loadMessage = document.getElementById('load-message');
+            
+            loadMessage.textContent = 'Loading data...';
+            loadMessage.style.display = 'block';
+            loadMessage.className = 'message';
+
+            const response = await fetch('/load_data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ csv_url: csvUrl })
+            });
+            const result = await response.json();
+
+            if (result.success) {
+                loadMessage.textContent = result.message;
+                loadMessage.classList.add('success');
+
+                const universitySelect = document.getElementById('university');
+                const yearSelect = document.getElementById('year');
+                
+                universitySelect.innerHTML = result.universities.map(u => `<option value="${u}">${u}</option>`).join('');
+                yearSelect.innerHTML = result.years.map(y => `<option value="${y}">${y}</option>`).join('');
+                
+                document.getElementById('guide-selection').style.display = 'block';
+
+            } else {
+                loadMessage.textContent = result.message;
+                loadMessage.classList.add('error');
+            }
+        }
+
+        async function getGuide() {
+            const university = document.getElementById('university').value;
+            const year = document.getElementById('year').value;
+            const guideUrlContainer = document.getElementById('guide-url-container');
+
+            const response = await fetch('/get_guide', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ university: university, year: year })
+            });
+            const result = await response.json();
+
+            if (result.success) {
+                guideUrlContainer.innerHTML = `<strong>Guide URL:</strong> <a href="${result.url}" target="_blank">${result.url}</a>`;
+                document.getElementById('ask-section').style.display = 'block';
+            } else {
+                guideUrlContainer.innerHTML = `<span class="error">${result.message}</span>`;
+                document.getElementById('ask-section').style.display = 'none';
+            }
+        }
+
+        async function askAI() {
+            const question = document.getElementById('question').value;
+            const university = document.getElementById('university').value;
+            const year = document.getElementById('year').value;
+            const responseContainer = document.getElementById('response');
+
+            responseContainer.textContent = 'Thinking...';
+
+            const response = await fetch('/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question, university, year })
+            });
+            const result = await response.json();
+
+            if (result.error) {
+                responseContainer.textContent = `Error: ${result.error}`;
+            } else {
+                responseContainer.textContent = result.answer;
+            }
+        }
+    </script>
+</body>
+</html>
